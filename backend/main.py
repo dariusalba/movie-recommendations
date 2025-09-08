@@ -10,6 +10,7 @@ import asyncio
 from fastapi.responses import StreamingResponse
 import io
 from dotenv import load_dotenv
+import urllib.parse
 
 load_dotenv()
 poster_cache = {}
@@ -62,20 +63,56 @@ async def get_poster_for_movie(m, poster_map):
     if cache_key in poster_cache:
         return {**m, "imageUrl": poster_cache[cache_key]}
 
-    tmdb_poster = poster_map.get((title.lower(), year))
-    print(f"TMDb poster search: title='{title}', year={year}, result='{tmdb_poster}'")
-
+    # Check poster_map first
+    poster = poster_map.get((title.lower(), year))
     broken_posters = [
         None, "", "N/A",
         "https://image.tmdb.org/t/p/w500None",
         "https://image.tmdb.org/t/p/w500",
         "https://via.placeholder.com/500x750?text=No+Poster"
     ]
+    if poster and poster not in broken_posters:
+        poster_cache[cache_key] = poster
+        return {**m, "imageUrl": poster}
 
-    if tmdb_poster and tmdb_poster not in broken_posters:
-        poster = tmdb_poster
-    else:
-        poster = "https://via.placeholder.com/500x750?text=No+Poster"
+    # Use OMDb if not found or broken
+    OMDB_API_KEY = os.getenv("OMDB_API_KEY")
+    omdb_url = None
+    if OMDB_API_KEY:
+        try:
+            url = f"http://www.omdbapi.com/?t={urllib.parse.quote(title)}&y={year}&apikey={OMDB_API_KEY}"
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(url)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    omdb_url = data.get("Poster")
+        except Exception as e:
+            print(f"OMDb fetch error for '{title}' ({year}): {e}")
+
+        # Use OMDb first, fallback to TMDb if OMDb fails/quota exceeded
+        tmdb_url = None
+        omdb_failed = False
+        if omdb_url and omdb_url not in broken_posters and not omdb_failed:
+            poster = omdb_url
+        else:
+            # Fallback to TMDb
+            if TMDB_API_KEY:
+                try:
+                    tmdb_api_url = f"https://api.themoviedb.org/3/search/movie?api_key={TMDB_API_KEY}&query={urllib.parse.quote(title)}&year={year}"
+                    async with httpx.AsyncClient() as client:
+                        resp = await client.get(tmdb_api_url)
+                        if resp.status_code == 200:
+                            results = resp.json().get("results", [])
+                            if results:
+                                poster_path = results[0].get("poster_path")
+                                if poster_path:
+                                    tmdb_url = f"https://image.tmdb.org/t/p/w500{poster_path}"
+                except Exception as e:
+                    print(f"TMDb fetch error for '{title}' ({year}): {e}")
+            if tmdb_url and tmdb_url not in broken_posters:
+                poster = tmdb_url
+            else:
+                poster = "https://via.placeholder.com/500x750?text=No+Poster"
 
     poster_cache[cache_key] = poster
     return {**m, "imageUrl": poster}

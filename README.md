@@ -5,14 +5,11 @@ A full-stack movie recommendation web app that uses your personal ratings and a 
 ## Features
 - Import your Letterboxd ratings (CSV)
 - Rate movies and get personalized recommendations
-- Movie posters fetched directly from TMDb (no proxy, no OMDb fallback)
+- Movie posters fetched directly from OMDB and TMDb
 - Popularity filtering for better suggestions
 - Direct links to Letterboxd for each movie
 - Responsive, modern UI with Tailwind CSS
 - Reviews list grouped by rating
-- Recommendations update instantly after rating
-- Backend logging for poster fetches and errors
-- All CORS proxy logic and OMDb support removed for simplicity
 
 ## Tech Stack
 - **Frontend:** React, Vite, TypeScript, Tailwind CSS
