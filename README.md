@@ -102,5 +102,5 @@ tsconfig.json
 
 ## Notes
 - For development, Vite proxy is set up for API calls.
-- Poster images are loaded directly from TMDb; CORS proxy logic and OMDb support have been removed.
+- Poster images are loaded directly from TMDb;
 - Backend logs poster fetches and errors for debugging.
